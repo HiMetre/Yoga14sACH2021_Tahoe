@@ -16,7 +16,7 @@ OpenCore **1.0.8 RELEASE**。BIOS 为定制固件 GZCN27WW，因此不支持升�
 | --- | --- |
 | OpenCore | 1.0.8 RELEASE（`BOOTx64.efi`、`OpenCore.efi`、`OpenRuntime.efi`、`OpenCanopy.efi`、`ResetNvramEntry.efi`） |
 | `HfsPlus.efi` | acidanthera/OcBinaryData |
-| `boot-args` | `keepsyms=1 -FIPeriodic -NRedDisplayFix -NRedVideoFix rhv_enable_svm=1 rhv_allow_users=1 rhv_hv=1` |
+| `boot-args` | `keepsyms=1 -FIPeriodic -NRedDisplayFix -NRedVideoFix rhv_enable_svm=1 rhv_allow_users=1 rhv_hv=1 itlwm_he=1` |
 | `Misc.Debug.Target` | `0` |
 | `AppleDebug` / `LogModules` | `false` / 空 |
 | `DisplayLevel` | `2147483650` |
@@ -28,7 +28,7 @@ OpenCore **1.0.8 RELEASE**。BIOS 为定制固件 GZCN27WW，因此不支持升�
 | `csr-active-config` | `430A0000` |
 | SMBIOS | `MacBookPro16,2`。`SystemSerialNumber`、`MLB` 为空，`SystemUUID` 与 `ROM` 为全 0 |
 
-`DisableLinkeditJettison` 供 SimpleHDA 保留运行时符号表，`keepsyms=1` 仍留在引导参数里。`-FIPeriodic` 做 TSC 周期同步。`-NRedDisplayFix -NRedVideoFix` 属于当前这份 NootedRed。`rhv_enable_svm=1` 打开 AMD-V，`rhv_allow_users=1` 允许普通用户使用虚拟化，`rhv_hv=1` 由 RyzenHV 提供 Hypervisor.framework（`com.docker.hyperkit` 的 5 处分支补丁直接打在磁盘二进制并重签，不再关闭全局 AMFI）。
+`DisableLinkeditJettison` 供 SimpleHDA 保留运行时符号表，`keepsyms=1` 仍留在引导参数里。`-FIPeriodic` 做 TSC 周期同步。`-NRedDisplayFix -NRedVideoFix` 属于当前这份 NootedRed。`rhv_enable_svm=1` 打开 AMD-V，`rhv_allow_users=1` 允许普通用户使用虚拟化，`rhv_hv=1` 由 RyzenHV 提供 Hypervisor.framework（`com.docker.hyperkit` 的 5 处分支补丁直接打在磁盘二进制并重签，不再关闭全局 AMFI）。`itlwm_he=1` 开启 AirportItlwm-Tahoe 的 Wi-Fi 6（802.11ax / HE）支持。
 
 写入本机 EFI 前填写序列号、MLB、UUID，ROM 填网卡 MAC 的 6 字节。使用 iCloud / iMessage 前，到 [Apple 保修查询](https://checkcoverage.apple.com/) 确认序列号显示“无效”。
 
@@ -45,7 +45,7 @@ OpenCore **1.0.8 RELEASE**。BIOS 为定制固件 GZCN27WW，因此不支持升�
 | 亮度 | 正常 | BrightnessKeys 1.0.3 |
 | 扬声器、麦克风 | 正常 | AppleALC 1.9.8 + SimpleHDA 1.0.3，`layout-id = 13`，普通 IOAudio。HAL 未安装 |
 | 外接显示器音频 | 无输出 | 音频设备会建立，链路上没有有效数据。内置扬声器不受影响 |
-| 无线 AX200 | 正常，功能受限 | AirportItlwm-Tahoe。Wi-Fi 6、纯 WPA3、强制 PMF、AirDrop 不可用 |
+| 无线 AX200 | 正常，功能受限 | AirportItlwm-Tahoe（`itlwm_he=1`，实测 802.11ax 5 GHz 80 MHz / MCS 11 / 1200 Mbps）。纯 WPA3、强制 PMF、AirDrop 不可用 |
 | 蓝牙 | 已加载。2.4.0 固件上经典搜索会失败并让「附近的设备」闪烁，见 3.10 | IntelBluetoothFirmware / IntelBTPatcher 2.5.4 + BlueToolFixup 2.7.2 |
 | 触摸板 | 正常 | VoodooI2C 2.9.1（VoodooGPIO、VoodooI2CServices、VoodooInput 1.1.6、VoodooI2CHID）。经 `Kernel → Patch` 修复 `registerService()` 竞态，见 3.9 |
 | 键盘 | 正常 | VoodooPS2Controller 2.3.7。OpenCanopy 超时 3 秒，固件菜单只接受 USB 键盘 |
@@ -131,7 +131,7 @@ AX200 是组合卡。无线和蓝牙来自两个项目。
 | 界面 | 原生 Wi-Fi | 系统蓝牙栈 |
 | 内核范围 | Darwin 25.x | Tahoe 26 |
 
-不加载 `IntelBluetoothInjector`。Wi-Fi 6 默认关闭，原因见 3.4。蓝牙版本更换的原因见 3.10。
+不加载 `IntelBluetoothInjector`。Wi-Fi 6（HE）已通过 `itlwm_he=1` 开启，见 3.4。蓝牙版本更换的原因见 3.10。
 
 ### 2.3 其余第三方组件
 
@@ -179,13 +179,13 @@ AX200 是组合卡。无线和蓝牙来自两个项目。
 
 **是否通用。** ForgedInvariant 替代 AmdTscSync，以及 PR #215 的 26.4 以上时间补丁，适用于同期 AMD 系统。
 
-### 3.4 打开 Wi-Fi 6 后登录界面全黑
+### 3.4 开启 Wi-Fi 6（`itlwm_he=1`）
 
-**根因。** `738d4c6` 在本机打开 HE 后，登录界面无画面。指针仍可用，内核没有 panic。当前 kext 已换到 `7204c69`，HE 仍不开启，等这次构建单独验证过再考虑。
+**背景。** 早期在 `738d4c6` 上开启 HE 时曾遇到过一次登录界面无画面（指针可用、无内核 panic），当时误判为 HE 导致而关闭。换到 `7204c69` 后单独验证，登录界面正常，未再复现黑屏。
 
-**改动。** 不设置 `itlwm_he`。无 Wi-Fi 6，也不支持纯 WPA3、强制 PMF 和 AirDrop。
+**改动。** 在 `boot-args` 中加入 `itlwm_he=1`（驱动内通过 `PE_parse_boot_argn("itlwm_he", &val, 4) && val == 1` 判断）。实测 AX200 正常协商至 `802.11ax`、5 GHz 80 MHz、`MCS 11`、`1200 Mbps`。纯 WPA3、强制 PMF 和 AirDrop 仍不支持。
 
-**是否通用。** 只针对本机与这一构建。
+**是否通用。** 适用于使用 `laobamac/itlwm` Tahoe 构建且网卡支持 802.11ax（如 AX200）的机器。
 
 ### 3.5 内置 NVMe
 

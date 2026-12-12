@@ -2313,7 +2313,7 @@
 				AAAAAAAAAAAAAAAAAAA=
 				</data>
 				<key>boot-args</key>
-				<string>keepsyms=1 -FIPeriodic -NRedDisplayFix -NRedVideoFix rhv_enable_svm=1 rhv_allow_users=1 rhv_hv=1</string>
+				<string>keepsyms=1 -FIPeriodic -NRedDisplayFix -NRedVideoFix rhv_enable_svm=1 rhv_allow_users=1 rhv_hv=1 itlwm_he=1</string>
 				<key>csr-active-config</key>
 				<data>
 				QwoAAA==
