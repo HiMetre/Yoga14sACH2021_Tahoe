@@ -1990,42 +1990,6 @@
 				<key>Base</key>
 				<string></string>
 				<key>Comment</key>
-				<string>efi_init: map EfiRuntimeServicesCode RWX instead of RX (no-MAT firmware writes to its own image)</string>
-				<key>Count</key>
-				<integer>1</integer>
-				<key>Enabled</key>
-				<true/>
-				<key>Find</key>
-				<data>
-				iwYxyYP4BQ+UwY0MTQMAAACD+As=
-				</data>
-				<key>Identifier</key>
-				<string>kernel</string>
-				<key>Limit</key>
-				<integer>0</integer>
-				<key>Mask</key>
-				<data>
-				</data>
-				<key>MaxKernel</key>
-				<string>25.99.99</string>
-				<key>MinKernel</key>
-				<string>25.0.0</string>
-				<key>Replace</key>
-				<data>
-				iwYxyYP4BQ+UwY0MjQMAAACD+As=
-				</data>
-				<key>ReplaceMask</key>
-				<data>
-				</data>
-				<key>Skip</key>
-				<integer>0</integer>
-			</dict>
-			<dict>
-				<key>Arch</key>
-				<string>x86_64</string>
-				<key>Base</key>
-				<string></string>
-				<key>Comment</key>
 				<string>VoodooI2C: NOP early registerService() in VoodooI2CMultitouchEngine::start</string>
 				<key>Count</key>
 				<integer>1</integer>

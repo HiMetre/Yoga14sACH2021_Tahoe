@@ -55,7 +55,7 @@ OpenCore **1.0.8 RELEASE**。BIOS 为定制固件 GZCN27WW，因此不支持升�
 | 性能模式功耗 | 正常 | DYTC rev 5。短时满载：安静约 12 W / 1.5 GHz，均衡约 24 W / 2.7 GHz，性能约 40 W / 3.7 GHz。机身热透后性能模式持续约 32–36 W / 2.4–2.7 GHz（约 86 °C）。封装功耗含核显 |
 | USB | 正常 | XHC0 / XHC1 原生枚举，未使用 USBMap |
 | 摄像头 | 正常 | 系统自带 USB 视频 |
-| 睡眠 | 内存睡眠 | `hibernatemode 0`。扩展坞保持插入时，`SSDT-XHCW` 去掉 `XHC0`/`XHC1`/`GP17` 的 `_PRW`，并在 `_PTS` 里清掉 PME，见 3.8。休眠到磁盘后再唤醒的固件映射未改 |
+| 睡眠 | 内存睡眠 | `hibernatemode 0`。扩展坞保持插入时，`SSDT-XHCW` 去掉 `XHC0`/`XHC1`/`GP17` 的 `_PRW`，并在 `_PTS` 里清掉 PME，见 3.8 |
 | 内置 NVMe | 正常 | Fanxiang。顺序读约 3600 MB/s，写约 2600 MB/s，见 3.5 |
 | Docker / UTM | 正常 | RyzenHV 0.7.8，原生模式 `rhv_hv=1`（`com.docker.hyperkit` 采用磁盘静态补丁，不再关闭全局 AMFI，见 3.11） |
 | 有线网 | 无此硬件 | `NullEthernet` 与 `SSDT-RMNE` 关闭，AX200 作为 `en0` |
@@ -151,19 +151,17 @@ AX200 是组合卡。无线和蓝牙来自两个项目。
 
 14 个 Release 包（含 NootedRed v1.0.0-pre-release.2）的 SHA-256 与 GitHub release asset digest 一致。VoodooPS2 2.3.7、VoodooI2C 2.9.1、BrightnessKeys 1.0.3 的发布页没有摘要，`components.json` 中为本地计算值。
 
-`efi_init` 不在上表中。它是写在 `config.plist` 里的本机内核补丁，没有独立源文件。
-
 ## 3. 本机改动
 
 每条写根因、改动，以及能否用到别的机器。
 
-### 3.1 写 NVRAM 整机冻结：`efi_init`
+### 3.1 无 MAT 固件写 NVRAM：`EnableWriteUnprotector`
 
-**根因。** 固件没有 MAT（`MAT support is 0`）。固件运行时驱动的整块镜像，包括数据页，都被标成 `EfiRuntimeServicesCode`。XNU `efi_init`（`osfmk/i386/AT386/model_dep.c`）把这类区域映射成只读可执行。固件写 NVRAM 时改自己的数据页，触发写只读页，整机冻结。这一步早于任何 kext，OpenCore 事先改过的页权限会被盖掉。NVRAM 介质本身正常。
+**根因。** 定制固件 `GZCN27WW`（Phoenix SCT）没有提供 `EFI_MEMORY_ATTRIBUTES_TABLE`（`MAT support is 0`）。固件运行时驱动的整块镜像（含数据页）都被标成 `EfiRuntimeServicesCode`，而 XNU `efi_init`（`osfmk/i386/AT386/model_dep.c`）把这类区域一律映射成只读可执行（RX）。若按现代 MAT 平台模板关闭 `EnableWriteUnprotector`、开启 `RebuildAppleMemoryMap` / `SyncRuntimePermissions`，固件写 NVRAM 时修改自己的数据页会触发写只读页，导致整机冻结。NVRAM 介质本身正常。
 
-**改动。** `Kernel → Patch` 一条，注释 `efi_init: map EfiRuntimeServicesCode RWX instead of RX`。Darwin 25.0.0–25.99.99，`Count = 1`。Find / Replace 各 20 字节，第 12 字节 `4d` → `8d`：`lea ecx, [rcx*2+3]`（RX）改为 `lea ecx, [rcx*4+3]`（RWX）。数据区仍可写。字节取自 Tahoe 26.7 的 `BootKernelExtensions.kc`，在内核缓存中唯一匹配。同时保持 `EnableWriteUnprotector = true`、`RebuildAppleMemoryMap = false`、`SyncRuntimePermissions = false`。`hibernate_newruntime_map` 中的同一指令未改，休眠到磁盘后再唤醒不走这条补丁，因此 `hibernatemode` 保持 0。
+**改动。** 使用 OpenCore 标准无 MAT 组合：`Booter → Quirks` 保持 `EnableWriteUnprotector = true`、`RebuildAppleMemoryMap = false`、`SyncRuntimePermissions = false`，配合 `OpenRuntime.efi` 在调用 `SetVariable` 等运行时服务期间临时清零 `CR0.WP`。早期曾额外打过一条将 `efi_init` 改为 RWX 映射的 `Kernel → Patch`，已实测移除该补丁后原生 NVRAM 写入、`IONVRAM-FORCESYNCNOW-PROPERTY` 强制落盘与重启持久化均正常，现已彻底删除，不再破坏 `EfiRuntimeServicesCode` 的 W^X，也不再依赖内核特征字节。
 
-**是否通用。** 无 MAT、且运行时镜像被标成 `EfiRuntimeServicesCode` 的固件属于同一类。有 MAT 的机器用 `RebuildAppleMemoryMap`，不要打这条补丁。字节只对应 Darwin 25 的这条 `lea`。小版本更新后确认 OpenCore 日志里 Count 仍为 1；变为 0 或超出 25.99.99 时，需按新内核重新取字节。
+**是否通用。** 适用于所有 `MAT support is 0` 的无 MAT 固件（OpenCore 官方标准方案）。有 MAT（`MAT support is 1`）的机器应改用 `EnableWriteUnprotector = false`、`RebuildAppleMemoryMap = true`、`SyncRuntimePermissions = true`。
 
 ### 3.2 拔出罗技 USB 接收器后内核 panic
 
