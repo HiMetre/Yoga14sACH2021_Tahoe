@@ -144,13 +144,22 @@
     "prerelease": false
   },
   {
-    "repo": "steve12311/NootedRed",
-    "tag": "v1.0.0-pre-release.2",
-    "asset": "NootedRed-1.0.0-RELEASE.zip",
-    "url": "https://github.com/steve12311/NootedRed/releases/download/v1.0.0-pre-release.2/NootedRed-1.0.0-RELEASE.zip",
-    "sha256": "e17866344425d8f52b82dac0de660158466608599407ade6333008791bbf8371",
+    "repo": "HiMetre/NootedRed",
+    "tag": "v1.0.0-pre-release.2-vcn2-audio",
+    "asset": "NootedRed-v1.0.0-pre-release.2-vcn2-audio-Release.zip",
+    "url": "https://github.com/HiMetre/NootedRed/releases/download/v1.0.0-pre-release.2-vcn2-audio/NootedRed-v1.0.0-pre-release.2-vcn2-audio-Release.zip",
+    "sha256": "ef9715e64cb6b5b0e7ba0a18226efc66bbafa85cace81f89afda20b8c906088b",
     "github_digest_verified": true,
     "prerelease": true
+  },
+  {
+    "repo": "HiMetre/ryzen-hypervisor.framework",
+    "tag": "v0.7.27",
+    "asset": "RyzenHV-0.7.27-macos-x86_64.zip",
+    "url": "https://github.com/HiMetre/ryzen-hypervisor.framework/releases/download/v0.7.27/RyzenHV-0.7.27-macos-x86_64.zip",
+    "sha256": "dd2ad435fe7322e8e9a1c91b103e2f4b95d3e19871f53cfd8400a91e6d7f959e",
+    "github_digest_verified": true,
+    "prerelease": false
   },
   {
     "asset": "AMD_Vanilla-master-patches.plist",

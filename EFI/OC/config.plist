@@ -2128,6 +2128,42 @@
 				<key>Skip</key>
 				<integer>0</integer>
 			</dict>
+			<dict>
+				<key>Arch</key>
+				<string>x86_64</string>
+				<key>Base</key>
+				<string></string>
+				<key>Comment</key>
+				<string>VoodooI2CHID: reject USB HID devices in VoodooI2CMultitouchHIDEventDriver::handleStart</string>
+				<key>Count</key>
+				<integer>1</integer>
+				<key>Enabled</key>
+				<true/>
+				<key>Find</key>
+				<data>
+				hcB0JEmLvigBAAA=
+				</data>
+				<key>Identifier</key>
+				<string>com.alexandred.VoodooI2CHID</string>
+				<key>Limit</key>
+				<integer>0</integer>
+				<key>Mask</key>
+				<data>
+				</data>
+				<key>MaxKernel</key>
+				<string></string>
+				<key>MinKernel</key>
+				<string></string>
+				<key>Replace</key>
+				<data>
+				hcB01kmLvigBAAA=
+				</data>
+				<key>ReplaceMask</key>
+				<data>
+				</data>
+				<key>Skip</key>
+				<integer>0</integer>
+			</dict>
 		</array>
 		<key>Quirks</key>
 		<dict>
@@ -2313,7 +2349,7 @@
 				AAAAAAAAAAAAAAAAAAA=
 				</data>
 				<key>boot-args</key>
-				<string>keepsyms=1 -FIPeriodic -NRedDisplayFix -NRedVideoFix rhv_enable_svm=1 rhv_allow_users=1 rhv_hv=1 itlwm_he=1</string>
+				<string>keepsyms=1 -FIPeriodic -NRedDisplayFix -NRedVideoFix -NRedUMA rhv_enable_svm=1 rhv_allow_users=1 rhv_hv=1 itlwm_he=1</string>
 				<key>csr-active-config</key>
 				<data>
 				QwoAAA==
