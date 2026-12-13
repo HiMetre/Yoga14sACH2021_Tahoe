@@ -39,8 +39,8 @@ OpenCore **1.0.8 RELEASE**。BIOS 为定制固件 GZCN27WW，不支持升级；�
 | 硬件 | 状态 | 实现 |
 | --- | --- | --- |
 | 处理器 | 正常 | AMD_Vanilla PR #215 内核补丁，核心数 `08`；AMDRyzenCPUPowerManagement 0.7.2、SMCAMDProcessor |
-| 核显、内屏 | 正常 | [HiMetre/NootedRed](https://github.com/HiMetre/NootedRed)（`v1.0.0-pre-release.2-vcn2-audio`）。Metal 3，静态显存 2 GB，`-NRedUMA` 动态纹理预算约 11 GB。华星 CSOT `MNE007ZA1-1`，2880×1800，缩放 1440×900 @ 90 Hz，30-bit |
-| 视频硬解、硬编 | 正常 | VCN 2，`AMDRadeonVADriver2`。`-NRedVideoFix` 开启 H.264、HEVC（Main / Main 10，最高 5.1）、VP9 硬解及 H.264 / HEVC 硬编；另含 VCN2 卡死重置与 fence-only replay 恢复修复（`NRedVCNResetFix = 1`、`NRedVCNFenceReplayFix = 1`）。AV1、MPEG-2、MPEG-4、JPEG 无硬解 |
+| 核显、内屏 | 正常 | [HiMetre/NootedRed](https://github.com/HiMetre/NootedRed)（`v1.0.0-pre-release.2-vcn2-audio.2`）。Metal 3，静态显存 2 GB，`-NRedUMA` 动态纹理预算约 11 GB。华星 CSOT `MNE007ZA1-1`，2880×1800，缩放 1440×900 @ 90 Hz，30-bit |
+| 视频硬解、硬编 | 正常 | VCN 2，`AMDRadeonVADriver2`。`-NRedVideoFix` 开启 H.264、HEVC（Main / Main 10，最高 5.1）、VP9 硬解及 H.264 / HEVC 硬编；另含 VCN2 多队列联合复位与 fence-only replay 恢复修复（`NRedVCNResetFix = 1`、`NRedVCNResetGroupReady = 1`、`NRedVCNFenceReplayFix = 1`）。AV1、MPEG-2、MPEG-4、JPEG 无硬解 |
 | 外接显示 | 正常 | 3840×2160 @ 60 Hz，30-bit。机身 HDMI 在 NootedRed 下识别为 DisplayPort |
 | 扬声器、麦克风 | 正常 | AppleALC 1.9.8 + SimpleHDA 1.0.3，`layout-id = 13`，普通 IOAudio（未安装 HAL） |
 | 外接显示器音频 | 正常 | 由 [HiMetre/NootedRed](https://github.com/HiMetre/NootedRed) 修复 APU HDMI/DP 音频 Pin NID 动态映射（`NRedAudioFix = 2`），外接显示器音频正常输出；内置扬声器不受影响 |
@@ -70,7 +70,7 @@ DeviceProperties：`PciRoot(0x1)/Pci(0x8,0x1)/Pci(0x0,0x6)` 的 `layout-id = 13`
 
 启用的 kext（顺序同 `Kernel → Add`）：
 
-Lilu 1.7.2、VirtualSMC / SMCBatteryManager / SMCLightSensor 1.3.8、ForgedInvariant 1.5.0、ECEnabler 1.0.6、AppleMCEReporterDisabler、AMDRyzenCPUPowerManagement 0.7.2、SMCAMDProcessor、NootedRed（HiMetre fork `v1.0.0-pre-release.2-vcn2-audio`）、NVMeFix 1.1.3、RestrictEvents 1.1.6、VoodooPS2 2.3.7、VoodooI2C 2.9.1（VoodooGPIO、VoodooI2CServices、VoodooInput 1.1.6）、VoodooI2CHID 2.9.1、BrightnessKeys 1.0.3、AppleALC 1.9.8、SimpleHDA 1.0.3、YogaSMC 1.5.3、IntelBluetoothFirmware 2.5.4、IntelBTPatcher 2.5.4、BlueToolFixup 2.7.2、AirportItlwm-Tahoe 2.4.0、RyzenHV（HiMetre fork `0.7.27`）。
+Lilu 1.7.2、VirtualSMC / SMCBatteryManager / SMCLightSensor 1.3.8、ForgedInvariant 1.5.0、ECEnabler 1.0.6、AppleMCEReporterDisabler、AMDRyzenCPUPowerManagement 0.7.2、SMCAMDProcessor、NootedRed（HiMetre fork `v1.0.0-pre-release.2-vcn2-audio.2`）、NVMeFix 1.1.3、RestrictEvents 1.1.6、VoodooPS2 2.3.7、VoodooI2C 2.9.1（VoodooGPIO、VoodooI2CServices、VoodooInput 1.1.6）、VoodooI2CHID 2.9.1、BrightnessKeys 1.0.3、AppleALC 1.9.8、SimpleHDA 1.0.3、YogaSMC 1.5.3、IntelBluetoothFirmware 2.5.4、IntelBTPatcher 2.5.4、BlueToolFixup 2.7.2、AirportItlwm-Tahoe 2.4.0、RyzenHV（HiMetre fork `0.7.27`）。
 
 > 除 `NootedRed.kext` 与 `RyzenHV.kext` 来自本机自维护的 Fork 仓库外，其余所有 kext（包括 `VoodooI2C.kext` 与 `VoodooI2CHID.kext`）均保持官方原版，未修改任何二进制或 `Info.plist`。
 
@@ -94,7 +94,7 @@ SimpleHDA 与 AirportItlwm-Tahoe 限定 Darwin 25.x。SimpleHDA 位于 Lilu、Ap
 状态核对命令：
 
 ```sh
-ioreg -lw0 -r -n IGPU | grep -E 'NRed(DisplayFixEnabled|MetalTopologyApplied|OpenGLEnabled|VCNUserDynamicMatched|VP9Applied|VCNResetFix|VCNFenceReplayFix|AudioFix|UMAState|UMATextureBudgetBytes)'
+ioreg -lw0 -r -n IGPU | grep -E 'NRed(DisplayFixEnabled|MetalTopologyApplied|OpenGLEnabled|VCNUserDynamicMatched|VP9Applied|VCNResetFix|VCNResetGroupReady|VCNFenceReplayFix|AudioFix|UMAState|UMATextureBudgetBytes)'
 kextstat | grep -E 'NootedRed|RyzenHV|AppleALC|SimpleHDA|AirportItlwm|IntelBluetooth|BlueToolFixup|VoodooI2C'
 sysctl machdep.tsc kern.hv_support
 ioreg -rn IdeaVPC -d1
@@ -110,13 +110,13 @@ ioreg -rn IdeaVPC -d1
 | --- | --- |
 | 硬件 | AMD Radeon Graphics，Cezanne `1002:1638`（修订 `0x00c5`，ROM `113-CEZANNE-017`） |
 | 仓库 | [HiMetre/NootedRed](https://github.com/HiMetre/NootedRed)（Fork 自 [steve12311/NootedRed](https://github.com/steve12311/NootedRed)） |
-| 版本 / 发布 | [`v1.0.0-pre-release.2-vcn2-audio`](https://github.com/HiMetre/NootedRed/releases/tag/v1.0.0-pre-release.2-vcn2-audio)（RELEASE） |
+| 版本 / 发布 | [`v1.0.0-pre-release.2-vcn2-audio.2`](https://github.com/HiMetre/NootedRed/releases/tag/v1.0.0-pre-release.2-vcn2-audio.2)（RELEASE） |
 | 本机参数 | `boot-args` 含 `-NRedDisplayFix -NRedVideoFix -NRedUMA`（关闭外接音频修复可用 `-NRedNoAudioFix`） |
 | 本机显示 | 内屏 2880×1800 @ 90 Hz，30-bit；外接 3840×2160 @ 60 Hz，30-bit；Metal 3 |
-| 实测属性 | `NRedDisplayFixEnabled = 1`、`NRedMetalTopologyApplied = 1`、`NRedOpenGLEnabled = 1`、`NRedVCNUserDynamicMatched = 1`、`NRedVP9Applied = 16`、`NRedVCNResetFix = 1`、`NRedVCNFenceReplayFix = 1`、`NRedAudioFix = 2`、`NRedUMAState = 5`、`NRedUMATextureBudgetBytes = 11811160064` |
+| 实测属性 | `NRedDisplayFixEnabled = 1`、`NRedMetalTopologyApplied = 1`、`NRedOpenGLEnabled = 1`、`NRedVCNUserDynamicMatched = 1`、`NRedVP9Applied = 16`、`NRedVCNResetFix = 1`、`NRedVCNResetGroupReady = 1`、`NRedVCNFenceReplayFix = 1`、`NRedAudioFix = 2`、`NRedUMAState = 5`、`NRedUMATextureBudgetBytes = 11811160064` |
 
 在 `steve12311/NootedRed v1.0.0-pre-release.2` 基础上，本 Fork 新增两项由 AI 辅助（Vibe Coding）完成并在本机实机验证通过的修复：
-1. **VCN2 卡死恢复与 Fence-Only Replay**（`NootedRed/VCN.cpp`）：修复 VCN2 硬件解码或唤醒卡死后的重置恢复流程，避免开盖唤醒黑屏或显卡崩溃。
+1. **VCN2 多队列联合复位与 Fence-Only Replay**（`NootedRed/VCN.cpp`）：修复 VCN2 硬件编解码并发或唤醒卡死后的重置恢复流程，按原生 `stopQueue` 引用计数同步停用并重启同引擎全部活跃伴随环以触发硬件级复位，配合 fence-only replay 避免无限 GPU Reset 循环与 `WindowServer` 看门狗崩溃。
 2. **AMD APU HDMI / DP 外接音频修复**（`NootedRed/X6000FB.hpp` / `.cpp`）：动态读取 AMD DC 实际分配给外接 DIG 的 Azalia 端点（跳过内置 eDP），在 `reportCapabilities_LinkInfo` 中将 `"audio-codec-info"` 重映射到真实存在的 Pin NID（避免写入不存在的幽灵 Pin 节点），同时补全 CEA-861 EDID 回退与 `converter_disable_audio` 保护。
 
 ### 2.2 虚拟化：`RyzenHV`（自维护 Fork）

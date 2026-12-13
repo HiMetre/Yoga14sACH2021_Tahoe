@@ -145,10 +145,10 @@
   },
   {
     "repo": "HiMetre/NootedRed",
-    "tag": "v1.0.0-pre-release.2-vcn2-audio",
-    "asset": "NootedRed-v1.0.0-pre-release.2-vcn2-audio-Release.zip",
-    "url": "https://github.com/HiMetre/NootedRed/releases/download/v1.0.0-pre-release.2-vcn2-audio/NootedRed-v1.0.0-pre-release.2-vcn2-audio-Release.zip",
-    "sha256": "ef9715e64cb6b5b0e7ba0a18226efc66bbafa85cace81f89afda20b8c906088b",
+    "tag": "v1.0.0-pre-release.2-vcn2-audio.2",
+    "asset": "NootedRed-v1.0.0-pre-release.2-vcn2-audio.2-Release.zip",
+    "url": "https://github.com/HiMetre/NootedRed/releases/download/v1.0.0-pre-release.2-vcn2-audio.2/NootedRed-v1.0.0-pre-release.2-vcn2-audio.2-Release.zip",
+    "sha256": "eae2f7944bc10c1e09b7d82629eb50f8e493865a94e17c64ebdea15a8962f6a6",
     "github_digest_verified": true,
     "prerelease": true
   },
