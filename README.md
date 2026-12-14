@@ -16,7 +16,7 @@ OpenCore **1.0.8 RELEASE**。BIOS 为定制固件 GZCN27WW，不支持升级；�
 | --- | --- |
 | OpenCore | 1.0.8 RELEASE（`BOOTx64.efi`、`OpenCore.efi`、`OpenRuntime.efi`、`OpenCanopy.efi`、`ResetNvramEntry.efi`） |
 | `HfsPlus.efi` | acidanthera/OcBinaryData |
-| `boot-args` | `keepsyms=1 -FIPeriodic -NRedDisplayFix -NRedVideoFix -NRedUMA rhv_enable_svm=1 rhv_allow_users=1 rhv_hv=1 itlwm_he=1` |
+| `boot-args` | `keepsyms=1 -FIPeriodic -NRedDisplayFix -NRedVideoFix -NRedUMA rhv_enable_svm=1 rhv_allow_users=1 rhv_hv=1 itlwm_he=1 -amdcppc` |
 | `Misc.Debug.Target` | `0` |
 | `AppleDebug` / `LogModules` | `false` / 空 |
 | `DisplayLevel` | `2147483650` |
@@ -28,7 +28,7 @@ OpenCore **1.0.8 RELEASE**。BIOS 为定制固件 GZCN27WW，不支持升级；�
 | `csr-active-config` | `430A0000` |
 | SMBIOS | `MacBookPro16,2`。`SystemSerialNumber`、`MLB` 为空，`SystemUUID` 与 `ROM` 为全 0 |
 
-`DisableLinkeditJettison` 供 SimpleHDA 保留运行时符号表，`keepsyms=1` 保留内核符号。`-FIPeriodic` 做 TSC 周期同步。`-NRedDisplayFix -NRedVideoFix -NRedUMA` 属于当前自维护版 NootedRed（其中 `-NRedUMA` 开启统一内存扩展纹理预算，本机 32 GB 内存下约 11 GB；如需关闭外接音频修复可额外加入 `-NRedNoAudioFix`）。`rhv_enable_svm=1` 打开 AMD-V，`rhv_allow_users=1` 允许普通用户使用虚拟化，`rhv_hv=1` 由 RyzenHV 提供 Hypervisor.framework（`com.docker.hyperkit` 的 5 处分支补丁直接打在磁盘二进制并重签，不关闭全局 AMFI）。`itlwm_he=1` 开启 AirportItlwm-Tahoe 的 Wi-Fi 6（802.11ax / HE）支持。
+`DisableLinkeditJettison` 供 SimpleHDA 保留运行时符号表，`keepsyms=1` 保留内核符号。`-FIPeriodic` 做 TSC 周期同步。`-NRedDisplayFix -NRedVideoFix -NRedUMA` 属于当前自维护版 NootedRed（其中 `-NRedUMA` 开启统一内存扩展纹理预算，本机 32 GB 内存下约 11 GB；如需关闭外接音频修复可额外加入 `-NRedNoAudioFix`）。`rhv_enable_svm=1` 打开 AMD-V，`rhv_allow_users=1` 允许普通用户使用虚拟化，`rhv_hv=1` 由 RyzenHV 提供 Hypervisor.framework（`com.docker.hyperkit` 的 5 处分支补丁直接打在磁盘二进制并重签，不关闭全局 AMFI）。`itlwm_he=1` 开启 AirportItlwm-Tahoe 的 Wi-Fi 6（802.11ax / HE）支持。`-amdcppc` 在自维护版 `AMDRyzenCPUPowerManagement` 中启用基于 MSR 的 AMD CPPC2 硬件自治调频（详见 2.3 与 3.12）。
 
 写入本机 EFI 前请填写序列号、MLB、UUID，ROM 填网卡 MAC 的 6 字节。使用 iCloud / iMessage 前，到 [Apple 保修查询](https://checkcoverage.apple.com/) 确认序列号显示“无效”。
 
@@ -38,7 +38,7 @@ OpenCore **1.0.8 RELEASE**。BIOS 为定制固件 GZCN27WW，不支持升级；�
 
 | 硬件 | 状态 | 实现 |
 | --- | --- | --- |
-| 处理器 | 正常 | AMD_Vanilla PR #215 内核补丁，核心数 `08`；AMDRyzenCPUPowerManagement 0.7.2、SMCAMDProcessor |
+| 处理器 | 正常 | AMD_Vanilla PR #215 内核补丁，核心数 `08`；[HiMetre/SMCAMDProcessor](https://github.com/HiMetre/SMCAMDProcessor)（`0.7.2` + MSR CPPC2 + S3 唤醒睿频恢复，`-amdcppc`）、SMCAMDProcessor |
 | 核显、内屏 | 正常 | [HiMetre/NootedRed](https://github.com/HiMetre/NootedRed)（`v1.0.0-pre-release.2-vcn2-audio.2`）。Metal 3，静态显存 2 GB，`-NRedUMA` 动态纹理预算约 11 GB。华星 CSOT `MNE007ZA1-1`，2880×1800，缩放 1440×900 @ 90 Hz，30-bit |
 | 视频硬解、硬编 | 正常 | VCN 2，`AMDRadeonVADriver2`。`-NRedVideoFix` 开启 H.264、HEVC（Main / Main 10，最高 5.1）、VP9 硬解及 H.264 / HEVC 硬编；另含 VCN2 多队列联合复位与 fence-only replay 恢复修复（`NRedVCNResetFix = 1`、`NRedVCNResetGroupReady = 1`、`NRedVCNFenceReplayFix = 1`）。AV1、MPEG-2、MPEG-4、JPEG 无硬解 |
 | 外接显示 | 正常 | 3840×2160 @ 60 Hz，30-bit。机身 HDMI 在 NootedRed 下识别为 DisplayPort |
@@ -52,7 +52,7 @@ OpenCore **1.0.8 RELEASE**。BIOS 为定制固件 GZCN27WW，不支持升级；�
 | Fn+Q 性能模式 | 正常 | YogaSMC 转发 VPC 事件，[YogaControl](https://github.com/HiMetre/YogaControl) 接收 |
 | 键盘背光 | 仅硬件键 | Fn+空格。YogaSMC 报告本机不支持软件切换 |
 | 电池读数 | 正常 | 原生 `_BIF` / `_BST` + ECEnabler 1.0.6 + SMCBatteryManager |
-| 性能模式功耗 | 正常 | DYTC rev 5。短时满载：安静约 12 W / 1.5 GHz，均衡约 24 W / 2.7 GHz，性能约 40 W / 3.7 GHz。机身热透后性能模式持续约 32–36 W / 2.4–2.7 GHz（约 86 °C）。封装功耗含核显 |
+| 性能模式功耗 | 正常 | DYTC rev 5 + CPPC2 联动（[YogaControl](https://github.com/HiMetre/YogaControl)）。省电（`<3.2GHz`）短时满载约 12 W / 1.5 GHz；均衡（`<3.6GHz`）约 24 W / 2.7 GHz；性能（`∞`）约 40 W / 3.7 GHz，机身热透后持续约 32–36 W / 2.4–2.7 GHz（约 86 °C）。封装功耗含核显 |
 | USB | 正常 | XHC0 / XHC1 原生枚举，未使用 USBMap |
 | 摄像头 | 正常 | 系统自带 USB 视频 |
 | 睡眠 | 内存睡眠 | `hibernatemode 0`。扩展坞保持插入时，`SSDT-XHCW` 屏蔽 `XHC0`/`XHC1`/`GP17` 的 `_PRW` 并在 `_PTS` 里清掉 PME，见 3.8 |
@@ -70,9 +70,9 @@ DeviceProperties：`PciRoot(0x1)/Pci(0x8,0x1)/Pci(0x0,0x6)` 的 `layout-id = 13`
 
 启用的 kext（顺序同 `Kernel → Add`）：
 
-Lilu 1.7.2、VirtualSMC / SMCBatteryManager / SMCLightSensor 1.3.8、ForgedInvariant 1.5.0、ECEnabler 1.0.6、AppleMCEReporterDisabler、AMDRyzenCPUPowerManagement 0.7.2、SMCAMDProcessor、NootedRed（HiMetre fork `v1.0.0-pre-release.2-vcn2-audio.2`）、NVMeFix 1.1.3、RestrictEvents 1.1.6、VoodooPS2 2.3.7、VoodooI2C 2.9.1（VoodooGPIO、VoodooI2CServices、VoodooInput 1.1.6）、VoodooI2CHID 2.9.1、BrightnessKeys 1.0.3、AppleALC 1.9.8、SimpleHDA 1.0.3、YogaSMC 1.5.3、IntelBluetoothFirmware 2.5.4、IntelBTPatcher 2.5.4、BlueToolFixup 2.7.2、AirportItlwm-Tahoe 2.4.0、RyzenHV（HiMetre fork `0.7.27`）。
+Lilu 1.7.2、VirtualSMC / SMCBatteryManager / SMCLightSensor 1.3.8、ForgedInvariant 1.5.0、ECEnabler 1.0.6、AppleMCEReporterDisabler、AMDRyzenCPUPowerManagement（HiMetre fork `0.7.2` + CPPC2）、SMCAMDProcessor、NootedRed（HiMetre fork `v1.0.0-pre-release.2-vcn2-audio.2`）、NVMeFix 1.1.3、RestrictEvents 1.1.6、VoodooPS2 2.3.7、VoodooI2C 2.9.1（VoodooGPIO、VoodooI2CServices、VoodooInput 1.1.6）、VoodooI2CHID 2.9.1、BrightnessKeys 1.0.3、AppleALC 1.9.8、SimpleHDA 1.0.3、YogaSMC 1.5.3、IntelBluetoothFirmware 2.5.4、IntelBTPatcher 2.5.4、BlueToolFixup 2.7.2、AirportItlwm-Tahoe 2.4.0、RyzenHV（HiMetre fork `0.7.27`）。
 
-> 除 `NootedRed.kext` 与 `RyzenHV.kext` 来自本机自维护的 Fork 仓库外，其余所有 kext（包括 `VoodooI2C.kext` 与 `VoodooI2CHID.kext`）均保持官方原版，未修改任何二进制或 `Info.plist`。
+> 除 `NootedRed.kext`、`RyzenHV.kext` 与 `AMDRyzenCPUPowerManagement.kext` 来自本机自维护的 Fork 仓库外，其余所有 kext（包括 `VoodooI2C.kext` 与 `VoodooI2CHID.kext`）均保持官方原版，未修改任何二进制或 `Info.plist`。
 
 SimpleHDA 与 AirportItlwm-Tahoe 限定 Darwin 25.x。SimpleHDA 位于 Lilu、AppleALC 之后。
 
@@ -98,6 +98,7 @@ ioreg -lw0 -r -n IGPU | grep -E 'NRed(DisplayFixEnabled|MetalTopologyApplied|Ope
 kextstat | grep -E 'NootedRed|RyzenHV|AppleALC|SimpleHDA|AirportItlwm|IntelBluetooth|BlueToolFixup|VoodooI2C'
 sysctl machdep.tsc kern.hv_support
 ioreg -rn IdeaVPC -d1
+ioreg -rn AMDRyzenCPUPowerManagement -d1 | grep -E 'CPPC(Supported|Active|EPP|MaxPerf|NominalPerf|HighestPerf)'
 ```
 
 ## 2. 自维护与第三方驱动
@@ -130,7 +131,21 @@ ioreg -rn IdeaVPC -d1
 
 在合并上游 `v0.7.9-beta` 与 `thanhnndev`（`0.7.11`–`0.7.26`）优化的基础上，本 Fork 新增休眠唤醒后自动补偿 VMCB `tscOffset` 保持 Guest TSC 连续、支持只读客户机内存映射与 `settings-store.json` 完整写入修复（同样为 Vibe Coding 产出并在本机实测通过）。
 
-### 2.3 无线与蓝牙
+### 2.3 处理器电源管理：`AMDRyzenCPUPowerManagement`（自维护 Fork）
+
+| 项 | 值 |
+| --- | --- |
+| 仓库 | [HiMetre/SMCAMDProcessor](https://github.com/HiMetre/SMCAMDProcessor)（Fork 自 [trulyspinach/SMCAMDProcessor](https://github.com/trulyspinach/SMCAMDProcessor)） |
+| 版本 / 提交 | `0.7.2`（提交 [`e14ae91`](https://github.com/HiMetre/SMCAMDProcessor/commit/e14ae91)，保持与原版 `SMCAMDProcessor.kext` 及 `AMD Power Gadget` 的 ABI 与版本白名单完全兼容） |
+| 本机参数 | `boot-args` 含 `-amdcppc`（可选 `amdcppc_epp` / `amdcppc_max` / `amdcppc_min` / `amdcppc_des`） |
+| 实测属性 | `CPPCSupported = Yes`、`CPPCCapValid = Yes`、`CPPCActive = Yes`、`CPPCLowestPerf = 15`、`CPPCLowestNonlinearPerf = 41`、`CPPCNominalPerf = 119`、`CPPCHighestPerf = 196` |
+
+在原版 `0.7.2` 基础上新增通用 MSR CPPC2 实现（支持所有 `CPUID 0x80000008 EBX[27] = 1` 且 BIOS 开启 CPPC 的 Zen 3 APU / Zen 3+ / Zen 4 / Zen 5 处理器，不支持时自动回退传统 P-State）：
+1. **硬件自治细粒度调频**：通过 `0xC00102B0`–`0xC00102B4` 交由 AMD SMU 以 25 MHz 步进微秒级调频，保留 BIOS 原生 P-State 表（`3200 / 1300 / 1200 MHz`）不被改写，并用各核 `CAP1.HIGHEST_PERF` 为 `pmRyzen_choose_cpu()` 提供首选核调度提示。
+2. **S3 睡眠唤醒睿频恢复**：唤醒后自动重刷 `CPPC_ENABLE` 与 `CPPC_REQ`，并通过非阻塞定时器状态机（300 ms 稳定后将 `HWCR.CpbDis` 置 `1` 维持 100 ms 再恢复 `0`）解除 Cezanne/Zen 3 唤醒后 SMU 锁死在基频的问题。
+3. **运行时控制与面板联动**：扩展 UserClient selector `20–23` 与 IORegistry 属性，支持 `tools/cppc_ctl.py` 命令行调节以及 [YogaControl](https://github.com/HiMetre/YogaControl) 随 DYTC 档位联动；同时合入 Zen 5 (`0x1A`) 支持、安全 `rdmsr_carefully` 防 panic 与 32 位 RAPL 溢出修复。完整技术细节见该仓库 [README_CN.md](https://github.com/HiMetre/SMCAMDProcessor/blob/master/README_CN.md)。
+
+### 2.4 无线与蓝牙
 
 AX200 是组合卡，无线与蓝牙来自两个项目：
 
@@ -144,7 +159,7 @@ AX200 是组合卡，无线与蓝牙来自两个项目：
 
 不加载 `IntelBluetoothInjector`。Wi-Fi 6（HE）通过 `itlwm_he=1` 开启，见 3.4。
 
-### 2.4 其余第三方组件
+### 2.5 其余第三方组件
 
 | 组件 | 版本 | 来源 |
 | --- | --- | --- |
@@ -264,6 +279,14 @@ GPE `0x19` 不会被武装，扩展坞可保持插入正常睡眠；开盖与电
 - 重启后 `rhv-info log` 显示 5 处补丁全部为 `already in place`，Docker、UTM 与带 Library Load Constraints 的应用均可正常运行。
 
 **是否通用。** 适用于仅因 RyzenHV + Docker Desktop 需要放宽 AMFI 的机器。更新 Docker Desktop 会覆盖 `com.docker.hyperkit`，届时需重新打静态补丁并重签；若需使用依赖 `DYLD_INSERT_LIBRARIES` 注入的方案（如 Parallels），仍需放宽 AMFI。
+
+### 3.12 60W PD 供电下频率剧烈震荡与 S3 唤醒锁基频：启用 MSR CPPC2
+
+**根因。** 原版 `AMDRyzenCPUPowerManagement 0.7.2` 采用旧式软件 P-State 轮询（固定把 P1 改写成 2557 MHz、锁死 `PSTATE_LIMIT = 1` 永不进 P2，且 2.4–14 秒才降一档）。使用单口 60W PD 充电器时，单核瞬间冲上 4.1 GHz 叠加核显与 2.8K 屏整机触碰 60W 供电上限，触发 EC 反复切断充电并把全核打回 1.6 GHz，表现为插电反而不如电池稳定。此外，5800H（BIOS `GZCN27WW`）在 S3 睡眠唤醒后即便 `CPPC_ENABLE = 1`、`HWCR.CpbDis = 0`，SMU 仍会将睿频锁在基频（3.2 GHz），需要保持约 100 ms 的 `CpbDis 1 → 0` 切换才能重新激活睿频。
+
+**改动。** 替换为自维护版 [HiMetre/SMCAMDProcessor](https://github.com/HiMetre/SMCAMDProcessor)（提交 `e14ae91`），并在 `boot-args` 中加入 `-amdcppc` 开启原生 MSR CPPC2 硬件自治调频与非阻塞 S3 唤醒 CPB 复位；配合 [YogaControl](https://github.com/HiMetre/YogaControl) 将 DYTC 档位与 CPPC2 联动（省电 `EPP=0xC0 / <3.2GHz`、均衡 `EPP=0x40 / <3.6GHz`、性能 `EPP=0x00 / ∞`）。实测 60W PD 均衡档下频率与充电彻底平稳，S3 唤醒后自动恢复完整睿频（均衡稳冲 3.55 GHz、性能 4.0+ GHz）。
+
+**是否通用。** `-amdcppc` 与驱动本身完全通用，适用于所有 `CPUID 0x80000008 EBX[27] = 1` 且 BIOS 开启 CPPC 的 AMD 处理器（桌面与移动端均支持，不支持的机器自动回退原版 Legacy P-State）。
 
 ## 目录
 
