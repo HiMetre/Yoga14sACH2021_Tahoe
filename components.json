@@ -163,10 +163,10 @@
   },
   {
     "repo": "HiMetre/SMCAMDProcessor",
-    "tag": "e14ae91",
+    "tag": "f601d58",
     "asset": "AMDRyzenCPUPowerManagement.kext/Contents/MacOS/AMDRyzenCPUPowerManagement",
-    "url": "https://github.com/HiMetre/SMCAMDProcessor/commit/e14ae91",
-    "sha256": "0b147902939603481b546f056edc218efad89456249828ede392ad91494f9dd8",
+    "url": "https://github.com/HiMetre/SMCAMDProcessor/commit/f601d58",
+    "sha256": "4007224bc7c681639d56f672c0973c3fa0d8a2ac3386ac4b1f1aeb201f47746a",
     "github_digest_verified": null,
     "prerelease": false
   },

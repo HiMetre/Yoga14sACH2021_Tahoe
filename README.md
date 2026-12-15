@@ -98,7 +98,7 @@ ioreg -lw0 -r -n IGPU | grep -E 'NRed(DisplayFixEnabled|MetalTopologyApplied|Ope
 kextstat | grep -E 'NootedRed|RyzenHV|AppleALC|SimpleHDA|AirportItlwm|IntelBluetooth|BlueToolFixup|VoodooI2C'
 sysctl machdep.tsc kern.hv_support
 ioreg -rn IdeaVPC -d1
-ioreg -rn AMDRyzenCPUPowerManagement -d1 | grep -E 'CPPC(Supported|Active|EPP|MaxPerf|NominalPerf|HighestPerf)'
+ioreg -rn AMDRyzenCPUPowerManagement -d1 | grep -E 'CPPC(Supported|Active|EPP|MaxPerf|NominalPerf|HighestPerf|WakeRestoreCount)'
 ```
 
 ## 2. 自维护与第三方驱动
@@ -136,13 +136,13 @@ ioreg -rn AMDRyzenCPUPowerManagement -d1 | grep -E 'CPPC(Supported|Active|EPP|Ma
 | 项 | 值 |
 | --- | --- |
 | 仓库 | [HiMetre/SMCAMDProcessor](https://github.com/HiMetre/SMCAMDProcessor)（Fork 自 [trulyspinach/SMCAMDProcessor](https://github.com/trulyspinach/SMCAMDProcessor)） |
-| 版本 / 提交 | `0.7.2`（提交 [`e14ae91`](https://github.com/HiMetre/SMCAMDProcessor/commit/e14ae91)，保持与原版 `SMCAMDProcessor.kext` 及 `AMD Power Gadget` 的 ABI 与版本白名单完全兼容） |
+| 版本 / 提交 | `0.7.2`（提交 [`f601d58`](https://github.com/HiMetre/SMCAMDProcessor/commit/f601d58)，保持与原版 `SMCAMDProcessor.kext` 及 `AMD Power Gadget` 的 ABI 与版本白名单完全兼容） |
 | 本机参数 | `boot-args` 含 `-amdcppc`（可选 `amdcppc_epp` / `amdcppc_max` / `amdcppc_min` / `amdcppc_des`） |
 | 实测属性 | `CPPCSupported = Yes`、`CPPCCapValid = Yes`、`CPPCActive = Yes`、`CPPCLowestPerf = 15`、`CPPCLowestNonlinearPerf = 41`、`CPPCNominalPerf = 119`、`CPPCHighestPerf = 196` |
 
 在原版 `0.7.2` 基础上新增通用 MSR CPPC2 实现（支持所有 `CPUID 0x80000008 EBX[27] = 1` 且 BIOS 开启 CPPC 的 Zen 3 APU / Zen 3+ / Zen 4 / Zen 5 处理器，不支持时自动回退传统 P-State）：
 1. **硬件自治细粒度调频**：通过 `0xC00102B0`–`0xC00102B4` 交由 AMD SMU 以 25 MHz 步进微秒级调频，保留 BIOS 原生 P-State 表（`3200 / 1300 / 1200 MHz`）不被改写，并用各核 `CAP1.HIGHEST_PERF` 为 `pmRyzen_choose_cpu()` 提供首选核调度提示。
-2. **S3 睡眠唤醒睿频恢复**：唤醒后自动重刷 `CPPC_ENABLE` 与 `CPPC_REQ`，并通过非阻塞定时器状态机（300 ms 稳定后将 `HWCR.CpbDis` 置 `1` 维持 100 ms 再恢复 `0`）解除 Cezanne/Zen 3 唤醒后 SMU 锁死在基频的问题。
+2. **S3 睡眠唤醒睿频恢复**：唤醒后自动重刷 `CPPC_ENABLE` 与 `CPPC_REQ`，并通过非阻塞定时器状态机（等待 2000 ms 避开共享 SMU 核显 `ATY,RadeonFramebuffer` 500–600 ms 的唤醒覆盖后，将 `HWCR.CpbDis` 置 `1` 维持 150 ms 再恢复 `0`）解除 Cezanne/Zen 3 唤醒后 SMU 锁死在基频的问题，并导出 `CPPCWakeRestoreCount` 计数供核验。
 3. **运行时控制与面板联动**：扩展 UserClient selector `20–23` 与 IORegistry 属性，支持 `tools/cppc_ctl.py` 命令行调节以及 [YogaControl](https://github.com/HiMetre/YogaControl) 随 DYTC 档位联动；同时合入 Zen 5 (`0x1A`) 支持、安全 `rdmsr_carefully` 防 panic 与 32 位 RAPL 溢出修复。完整技术细节见该仓库 [README_CN.md](https://github.com/HiMetre/SMCAMDProcessor/blob/master/README_CN.md)。
 
 ### 2.4 无线与蓝牙
@@ -284,7 +284,7 @@ GPE `0x19` 不会被武装，扩展坞可保持插入正常睡眠；开盖与电
 
 **根因。** 原版 `AMDRyzenCPUPowerManagement 0.7.2` 采用旧式软件 P-State 轮询（固定把 P1 改写成 2557 MHz、锁死 `PSTATE_LIMIT = 1` 永不进 P2，且 2.4–14 秒才降一档）。使用单口 60W PD 充电器时，单核瞬间冲上 4.1 GHz 叠加核显与 2.8K 屏整机触碰 60W 供电上限，触发 EC 反复切断充电并把全核打回 1.6 GHz，表现为插电反而不如电池稳定。此外，5800H（BIOS `GZCN27WW`）在 S3 睡眠唤醒后即便 `CPPC_ENABLE = 1`、`HWCR.CpbDis = 0`，SMU 仍会将睿频锁在基频（3.2 GHz），需要保持约 100 ms 的 `CpbDis 1 → 0` 切换才能重新激活睿频。
 
-**改动。** 替换为自维护版 [HiMetre/SMCAMDProcessor](https://github.com/HiMetre/SMCAMDProcessor)（提交 `e14ae91`），并在 `boot-args` 中加入 `-amdcppc` 开启原生 MSR CPPC2 硬件自治调频与非阻塞 S3 唤醒 CPB 复位；配合 [YogaControl](https://github.com/HiMetre/YogaControl) 将 DYTC 档位与 CPPC2 联动（省电 `EPP=0xC0 / <3.2GHz`、均衡 `EPP=0x40 / <3.6GHz`、性能 `EPP=0x00 / ∞`）。实测 60W PD 均衡档下频率与充电彻底平稳，S3 唤醒后自动恢复完整睿频（均衡稳冲 3.55 GHz、性能 4.0+ GHz）。
+**改动。** 替换为自维护版 [HiMetre/SMCAMDProcessor](https://github.com/HiMetre/SMCAMDProcessor)（提交 `f601d58`），并在 `boot-args` 中加入 `-amdcppc` 开启原生 MSR CPPC2 硬件自治调频与非阻塞 S3 唤醒 CPB 复位（2000 ms + 150 ms，避开共享 SMU 核显唤醒时序竞态）；配合 [YogaControl](https://github.com/HiMetre/YogaControl) 将 DYTC 档位与 CPPC2 联动（省电 `EPP=0xC0 / <3.2GHz`、均衡 `EPP=0x40 / <3.6GHz`、性能 `EPP=0x00 / ∞`）。实测 60W PD 均衡档下频率与充电彻底平稳，S3 唤醒后自动恢复完整睿频（均衡稳冲 3.55 GHz、性能 4.0+ GHz）。
 
 **是否通用。** `-amdcppc` 与驱动本身完全通用，适用于所有 `CPUID 0x80000008 EBX[27] = 1` 且 BIOS 开启 CPPC 的 AMD 处理器（桌面与移动端均支持，不支持的机器自动回退原版 Legacy P-State）。
 
