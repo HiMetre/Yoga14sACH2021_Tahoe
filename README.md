@@ -47,7 +47,7 @@ OpenCore **1.0.8 RELEASE**。BIOS 为定制固件 GZCN27WW，不支持升级；�
 | 亮度 | 正常 | BrightnessKeys 1.0.3 |
 | 无线 AX200 | 正常，功能受限 | AirportItlwm-Tahoe（`itlwm_he=1`，实测 802.11ax 5 GHz 80 MHz / MCS 11 / 1200 Mbps）。纯 WPA3、强制 PMF、AirDrop 不可用 |
 | 蓝牙 | 正常 | IntelBluetoothFirmware / IntelBTPatcher 2.5.4 + BlueToolFixup 2.7.2（已避开 2.4.0 固件经典搜索 1205 闪烁问题，见 3.10） |
-| 触摸板 | 正常 | 官方原版 VoodooI2C 2.9.1 与 VoodooI2CHID 2.9.1，经 `Kernel → Patch` 热补丁分别修复 `registerService()` 竞态与 USB 接收器拔出 panic（见 3.2、3.9） |
+| 触摸板 | 正常 | 官方原版 VoodooI2C 2.9.1（含 VoodooGPIO 1.1）与 VoodooI2CHID 2.9.1，经 `Kernel → Patch` 热补丁分别修复 `registerService()` 竞态、USB 接收器拔出 panic 与 `VoodooGPIOAMD` 并发注册/共享 IRQ 7 竞态（见 3.2、3.9、3.13） |
 | 键盘 | 正常 | VoodooPS2Controller 2.3.7。OpenCanopy 超时 3 秒，固件菜单只接受 USB 键盘 |
 | Fn+Q 性能模式 | 正常 | YogaSMC 转发 VPC 事件，[YogaControl](https://github.com/HiMetre/YogaControl) 接收 |
 | 键盘背光 | 仅硬件键 | Fn+空格。YogaSMC 报告本机不支持软件切换 |
@@ -287,6 +287,23 @@ GPE `0x19` 不会被武装，扩展坞可保持插入正常睡眠；开盖与电
 **改动。** 替换为自维护版 [HiMetre/SMCAMDProcessor](https://github.com/HiMetre/SMCAMDProcessor)（提交 `f601d58`），并在 `boot-args` 中加入 `-amdcppc` 开启原生 MSR CPPC2 硬件自治调频与非阻塞 S3 唤醒 CPB 复位（2000 ms + 150 ms，避开共享 SMU 核显唤醒时序竞态）；配合 [YogaControl](https://github.com/HiMetre/YogaControl) 将 DYTC 档位与 CPPC2 联动（省电 `EPP=0xC0 / <3.2GHz`、均衡 `EPP=0x40 / <3.6GHz`、性能 `EPP=0x00 / ∞`）。实测 60W PD 均衡档下频率与充电彻底平稳，S3 唤醒后自动恢复完整睿频（均衡稳冲 3.55 GHz、性能 4.0+ GHz）。
 
 **是否通用。** `-amdcppc` 与驱动本身完全通用，适用于所有 `CPUID 0x80000008 EBX[27] = 1` 且 BIOS 开启 CPPC 的 AMD 处理器（桌面与移动端均支持，不支持的机器自动回退原版 Legacy P-State）。
+
+### 3.13 开机后触摸板偶发无中断：`VoodooGPIOAMD` 多设备并发注册与共享 IRQ 竞态
+
+**根因。** 本机 `TPD0`（`I2CB`，GPIO pin 9）与 `SHUB`（`I2CD`，GPIO pin 16）共用同一个 AMD GPIO 控制器 `AMDI0030`（IOAPIC IRQ 7）。原版 `VoodooGPIO 1.1` 的 `VoodooGPIOAMD` 存在三处并发与共享中断缺陷：
+
+- `VoodooGPIOAMD::registerInterrupt()` 全程无锁：先把 pin 加入 `active_pins` 并打印 `IOLog`，之后仅当 `active_pins->getCount() == 1` 时才向父设备注册 `AMDI0030` IRQ 7（`getProvider()->registerInterrupt(0, this, InterruptOccurred, 0)`）。当 `TPD0` 与 `SHUB` 在开机时于两个 IOKit 匹配线程中并发进入 `registerInterrupt()`，双方都会看到 `getCount() == 2` 而同时跳过父中断注册，导致 `TPD0` 与 `SHUB` 双双吃满 12 秒复位超时且整次开机 GPIO 中断计数为 0（触摸板驱动树完整但完全无响应）。
+- `active_pins->setObject()` 无锁并发写 `OSArray` 存在数据竞争风险；且 `active_pins` 在 `VoodooGPIOAMD` 中唯一用途就是控制父中断注册/注销时机。
+- `VoodooGPIOAMD::disableInterrupt()` 屏蔽单个 pin 后会无条件调用 `getProvider()->disableInterrupt(0)`，在多设备共用 IRQ 7 时可能误关另一路设备的中断。
+
+**改动。** 保持官方原版 `VoodooGPIO.kext 1.1`（随 `VoodooI2C 2.9.1` 附带）不变，在 `config.plist` 的 `Kernel → Patch` 中加入 6 条针对 `org.coolstar.VoodooGPIO` 的等长补丁（`Count = 1`）：
+
+- 在 `VoodooGPIOAMD::start()` 中用 `callq amd_gpio_irq_init` 替换内联清零循环，利用腾出的字节在 `registerService()` 之前单线程调用 `provider->registerInterrupt(0, this, InterruptOccurred, 0)`，确保子设备可见之前父中断已完成注册。
+- 在 `VoodooGPIOAMD::registerInterrupt()` 中跳过无锁的 `OSNumber` / `active_pins->setObject()` 与末尾 `getCount() == 1` 父中断注册逻辑，仅写入各自 pin 对应的回调表项。
+- 在 `VoodooGPIOAMD::unregisterInterrupt()` 中跳过 `active_pins` 移除与提前注销父中断的逻辑，改为在 `VoodooGPIOAMD::stop()` 中统一调用 `getProvider()->unregisterInterrupt(0)`，保持与 `start()` 对称。
+- 在 `VoodooGPIOAMD::disableInterrupt()` 中屏蔽对应 pin 硬件中断位后直接返回 `0`，不再调用 `getProvider()->disableInterrupt(0)` 误关共享 IRQ 7。
+
+**是否通用。** 适用于使用 `VoodooGPIO 1.1`（随 `VoodooI2C 2.9.1` 发布，x86_64 RELEASE 构建特征字节一致且不含重定位偏移）且有多个 I2C/GPIO 设备共用 `AMDI0030` 的 AMD 笔记本。升级 `VoodooI2C`/`VoodooGPIO` 时需重新核对 `Count = 1`。
 
 ## 目录
 
